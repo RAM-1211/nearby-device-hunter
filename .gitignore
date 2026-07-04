@@ -14,3 +14,4 @@ env/
 .DS_Store
 Thumbs.db
 .vscode/settings.json
+backend/device_hunter.db
