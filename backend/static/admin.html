@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>NDH v9.11 — Admin Panel</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#060606;color:#8B0000;font-family:'Courier New',monospace;font-size:13px;}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;background:rgba(0,20,0,.95);border-bottom:1px solid #00ff4133;position:sticky;top:0;z-index:100;}
+.logo{font-size:15px;font-weight:bold;letter-spacing:3px;color:#00ff41;text-shadow:0 0 10px #00ff41;}
+.nav{display:flex;gap:12px;}
+.nav a{color:#00cc33;text-decoration:none;font-size:12px;letter-spacing:1px;padding:4px 10px;border:1px solid transparent;border-radius:2px;}
+.nav a:hover,.nav a.active{border-color:#00ff4166;color:#00ff41;}
+.btn-logout{padding:5px 14px;border:1px solid #ff4444;color:#ff4444;background:transparent;cursor:pointer;font-family:'Courier New',monospace;font-size:11px;letter-spacing:1px;border-radius:2px;}
+.content{padding:24px;}
+h2{color:#00ff41;font-size:14px;letter-spacing:2px;margin-bottom:20px;border-bottom:1px solid #00ff4133;padding-bottom:10px;}
+table{width:100%;border-collapse:collapse;}
+th{text-align:left;padding:10px 14px;font-size:11px;letter-spacing:1px;color:#555;border-bottom:1px solid #00ff4122;}
+td{padding:10px 14px;font-size:12px;border-bottom:1px solid #00ff410d;color:#00cc33;}
+tr:hover td{background:rgba(0,255,65,.03);}
+.badge{padding:2px 8px;border-radius:2px;font-size:10px;}
+.badge-ADMIN{background:rgba(255,204,0,.15);color:#ffcc00;border:1px solid #ffcc0066;}
+.badge-USER{background:rgba(0,255,65,.1);color:#00ff41;border:1px solid #00ff4166;}
+.badge-CRITICAL{background:rgba(255,68,68,.15);color:#ff4444;border:1px solid #ff444466;}
+.badge-HIGH{background:rgba(255,204,0,.1);color:#ffcc00;}
+.badge-COMPLETED{color:#00ff41;} .badge-RUNNING{color:#ffcc00;animation:blink .8s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+.tabs{display:flex;gap:0;margin-bottom:20px;border-bottom:1px solid #00ff4133;}
+.tab{padding:10px 20px;cursor:pointer;font-size:12px;letter-spacing:1px;color:#555;border-bottom:2px solid transparent;margin-bottom:-1px;}
+.tab.active,.tab:hover{color:#00ff41;border-bottom-color:#00ff41;}
+.section{display:none;} .section.active{display:block;}
+.empty{color:#333;padding:20px;text-align:center;letter-spacing:1px;}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="logo">◈ NDH v9.11 — ADMIN</div>
+  <div class="nav">
+    <a href="dashboard.html">Dashboard</a>
+    <a href="admin.html" class="active">Admin</a>
+  </div>
+  <button class="btn-logout" onclick="logout()">[ LOGOUT ]</button>
+</div>
+<div class="content">
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('users')">USERS</div>
+    <div class="tab" onclick="showTab('sessions')">SCAN SESSIONS</div>
+    <div class="tab" onclick="showTab('devices')">ALL DEVICES</div>
+  </div>
+
+  <div class="section active" id="sec-users">
+    <h2>◆ REGISTERED USERS</h2>
+    <table><thead><tr><th>ID</th><th>NAME</th><th>EMAIL</th><th>ROLE</th><th>API KEY</th><th>REGISTERED</th></tr></thead>
+    <tbody id="tbl-users"><tr><td colspan="6" class="empty">Loading...</td></tr></tbody></table>
+  </div>
+
+  <div class="section" id="sec-sessions">
+    <h2>◆ SCAN SESSIONS</h2>
+    <table><thead><tr><th>ID</th><th>ENGINES</th><th>SCOPE NOTE</th><th>STATUS</th><th>DEVICES</th><th>STARTED</th></tr></thead>
+    <tbody id="tbl-sessions"><tr><td colspan="6" class="empty">Loading...</td></tr></tbody></table>
+  </div>
+
+  <div class="section" id="sec-devices">
+    <h2>◆ ALL DISCOVERED ASSETS</h2>
+    <table><thead><tr><th>DEVICE KEY</th><th>PROTOCOL</th><th>IP</th><th>VENDOR</th><th>LAST SEEN</th></tr></thead>
+    <tbody id="tbl-devices"><tr><td colspan="5" class="empty">Loading...</td></tr></tbody></table>
+  </div>
+</div>
+<script>
+const API=window.location.origin;
+let user=null;
+function logout(){localStorage.removeItem('ndh_user');window.location.href='login.html';}
+function showTab(name){
+  document.querySelectorAll('.tab').forEach((t,i)=>{t.classList.toggle('active',['users','sessions','devices'][i]===name);});
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('sec-'+name).classList.add('active');
+}
+function fmt(dt){if(!dt)return'—';return new Date(dt).toLocaleString();}
+
+async function loadAll(){
+  const raw=localStorage.getItem('ndh_user');
+  if(!raw){window.location.href='login.html';return;}
+  user=JSON.parse(raw);
+  // Users
+  try{
+    const r=await fetch(`${API}/api/users`);
+    const users=await r.json();
+    document.getElementById('tbl-users').innerHTML=users.map(u=>`<tr>
+      <td>${u.id}</td><td>${u.name}</td><td>${u.email}</td>
+      <td><span class="badge badge-${u.role}">${u.role}</span></td>
+      <td style="color:#335;font-size:11px;">${u.api_key||'—'}</td>
+      <td>${fmt(u.created_at)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No users</td></tr>';
+  }catch(e){}
+  // Sessions
+  try{
+    const r=await fetch(`${API}/api/scans`);
+    const ss=await r.json();
+    document.getElementById('tbl-sessions').innerHTML=ss.map(s=>`<tr>
+      <td>#${s.id}</td><td>${s.engines||'—'}</td><td style="font-size:11px;">${s.scope_note||'—'}</td>
+      <td><span class="badge-${s.status}">${s.status}</span></td>
+      <td>${s.devices_found||0}</td><td>${fmt(s.started_at)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No sessions</td></tr>';
+  }catch(e){}
+  // Devices
+  try{
+    const r=await fetch(`${API}/api/devices`);
+    const devs=await r.json();
+    document.getElementById('tbl-devices').innerHTML=devs.map(d=>`<tr>
+      <td style="font-size:11px;">${d.device_key}</td><td>${d.protocol}</td>
+      <td>${d.ip_address||'—'}</td><td>${d.vendor||'—'}</td>
+      <td>${fmt(d.last_seen)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No assets</td></tr>';
+  }catch(e){}
+}
+loadAll();
+</script>
+</body>
+</html>

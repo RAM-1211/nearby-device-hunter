@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>NDH v9.11 — Nearby Device Hunter (Asset Inventory)</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{--green:#00ff41;--green2:#00cc33;--dim:#556;--yellow:#ffcc00;--blue:#00aaff;--red:#ff4444;--bg:#060606;--bg2:#0a0f0a;--bg3:#0d1a0d;--border:#00ff4133;}
+body{background:var(--bg);color:var(--green);font-family:'Courier New',monospace;font-size:13px;overflow-x:hidden;}
+
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;background:rgba(0,20,0,.95);border-bottom:1px solid var(--green);position:sticky;top:0;z-index:100;}
+.logo-text{font-size:15px;font-weight:bold;letter-spacing:2px;color:var(--green);text-shadow:0 0 10px var(--green);}
+.logo-text span{color:var(--green2);margin:0 8px;}
+.proto-tabs{display:flex;gap:6px;}
+.proto-tab{padding:5px 14px;border:1px solid var(--border);border-radius:2px;cursor:pointer;font-family:'Courier New',monospace;font-size:11px;letter-spacing:1px;color:var(--green2);background:transparent;transition:.15s;}
+.proto-tab.active,.proto-tab:hover{border-color:var(--green);color:var(--green);background:rgba(0,255,65,.08);}
+.proto-tab .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;}
+.dot-lan{background:#00c2ff;} .dot-wifi{background:#00ff88;} .dot-bt{background:#8844ff;}
+.topbar-right{display:flex;align-items:center;gap:16px;}
+.user-badge{color:var(--green2);font-size:11px;letter-spacing:1px;}
+.btn-logout{padding:5px 14px;border:1px solid var(--red);color:var(--red);background:transparent;cursor:pointer;font-family:'Courier New',monospace;font-size:11px;letter-spacing:1px;border-radius:2px;transition:.15s;}
+.btn-logout:hover{background:rgba(255,68,68,.1);}
+
+.notice{background:rgba(255,204,0,.08);border-bottom:1px solid var(--yellow);color:var(--yellow);font-size:11px;padding:6px 20px;letter-spacing:.5px;}
+
+.statsbar{display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--bg2);}
+.stat{flex:1;text-align:center;padding:14px 8px;border-right:1px solid var(--border);}
+.stat:last-child{border-right:none;}
+.stat-val{font-size:26px;font-weight:bold;color:var(--green);text-shadow:0 0 8px var(--green);}
+.stat-lbl{font-size:10px;letter-spacing:2px;color:#555;margin-top:4px;}
+
+.main{display:grid;grid-template-columns:1fr 340px;height:calc(100vh - 52px - 80px - 26px);overflow:hidden;}
+.devices-panel{padding:16px;overflow-y:auto;}
+.log-panel{border-left:1px solid var(--border);display:flex;flex-direction:column;background:var(--bg2);}
+
+.scan-controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center;}
+.engine-check{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--green2);border:1px solid var(--border);padding:8px 10px;border-radius:2px;cursor:pointer;}
+.engine-check input{accent-color:var(--green);}
+.input-scope{flex:1;min-width:220px;background:rgba(0,255,65,.05);border:1px solid var(--border);color:var(--green);font-family:'Courier New',monospace;font-size:12px;padding:8px 12px;border-radius:2px;outline:none;}
+.input-scope::placeholder{color:#445;}
+.input-scope:focus{border-color:var(--green);}
+.btn-scan{padding:8px 22px;background:transparent;border:1px solid var(--green);color:var(--green);font-family:'Courier New',monospace;font-size:12px;letter-spacing:2px;cursor:pointer;border-radius:2px;transition:.2s;white-space:nowrap;}
+.btn-scan:hover{background:rgba(0,255,65,.1);box-shadow:0 0 16px rgba(0,255,65,.3);}
+.btn-scan.scanning{border-color:var(--yellow);color:var(--yellow);animation:blink-border .8s infinite;}
+@keyframes blink-border{0%,100%{border-color:var(--yellow);}50%{border-color:transparent;}}
+
+.devices-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;}
+.device-card{background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:16px;transition:.2s;position:relative;}
+.device-card:hover{border-color:var(--green);box-shadow:0 0 20px rgba(0,255,65,.1);}
+.dev-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+.dev-name{font-size:14px;font-weight:bold;}
+.dev-type{font-size:10px;color:#555;margin-top:3px;}
+.badge{font-size:10px;padding:3px 8px;border-radius:2px;font-weight:bold;letter-spacing:1px;white-space:nowrap;border:1px solid var(--border);color:var(--green2);}
+.dev-info{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:10px;}
+.dev-info-row{font-size:11px;color:#666;}
+.dev-info-row span{color:var(--green2);}
+.dev-footer{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;}
+.dev-signal{font-size:11px;color:#555;}
+.dev-signal span{color:var(--green2);}
+.btn-mini{padding:5px 12px;border:1px solid var(--blue);color:var(--blue);background:transparent;font-family:'Courier New',monospace;font-size:10px;letter-spacing:1px;border-radius:2px;cursor:pointer;}
+.btn-mini:hover{background:rgba(0,170,255,.1);}
+.svc-list{margin-top:8px;font-size:10px;color:#789;border-top:1px solid var(--border);padding-top:6px;display:none;}
+.svc-list.open{display:block;}
+
+.log-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.log-header h3{font-size:12px;letter-spacing:2px;color:var(--green);}
+.btn-clear{background:none;border:1px solid var(--border);color:#555;font-family:'Courier New',monospace;font-size:10px;padding:3px 8px;cursor:pointer;border-radius:2px;}
+.btn-clear:hover{border-color:var(--red);color:var(--red);}
+.log-body{flex:1;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column-reverse;}
+.log-entry{font-size:11px;padding:2px 0;line-height:1.6;word-break:break-all;}
+.log-entry.INFO{color:var(--green2);}
+.log-entry.WARN{color:var(--yellow);}
+.log-entry.ERROR{color:var(--red);}
+.log-ts{color:#333;margin-right:6px;}
+
+.no-devices{grid-column:1/-1;text-align:center;padding:40px;color:#333;font-size:12px;letter-spacing:1px;}
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-track{background:#0a0a0a;}
+::-webkit-scrollbar-thumb{background:#00ff4133;border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:24px;">
+    <div class="logo-text">◈ NEARBY DEVICE HUNTER <span>v9.11</span> ◈</div>
+    <div class="proto-tabs">
+      <button class="proto-tab active" onclick="filterProto('ALL')" id="tab-ALL">ALL</button>
+      <button class="proto-tab" onclick="filterProto('LAN')" id="tab-LAN"><span class="dot dot-lan"></span>LAN</button>
+      <button class="proto-tab" onclick="filterProto('WIFI_AP')" id="tab-WIFI_AP"><span class="dot dot-wifi"></span>WiFi AP</button>
+      <button class="proto-tab" onclick="filterProto('BLUETOOTH')" id="tab-BLUETOOTH"><span class="dot dot-bt"></span>Bluetooth</button>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="user-badge">◆ <span id="username">Loading...</span> [<span id="userrole">-</span>]</div>
+    <button class="btn-logout" onclick="logout()">[ LOGOUT ]</button>
+  </div>
+</div>
+
+<div class="notice">⚠ Only scan networks/devices you own or are explicitly authorized to assess. A scope statement is required for every scan.</div>
+
+<div class="statsbar">
+  <div class="stat"><div class="stat-val" id="s-total">0</div><div class="stat-lbl">ASSETS TRACKED</div></div>
+  <div class="stat"><div class="stat-val" id="s-active">0</div><div class="stat-lbl">SEEN LAST HOUR</div></div>
+  <div class="stat"><div class="stat-val" id="s-lan">0</div><div class="stat-lbl">LAN HOSTS</div></div>
+  <div class="stat"><div class="stat-val" id="s-wifi">0</div><div class="stat-lbl">WIFI APs</div></div>
+  <div class="stat"><div class="stat-val" id="s-bt">0</div><div class="stat-lbl">BLUETOOTH</div></div>
+  <div class="stat"><div class="stat-val" id="s-sessions">0</div><div class="stat-lbl">SCAN SESSIONS</div></div>
+</div>
+
+<div class="main">
+  <div class="devices-panel">
+    <div class="scan-controls">
+      <label class="engine-check"><input type="checkbox" value="ARP" checked>ARP (LAN)</label>
+      <label class="engine-check"><input type="checkbox" value="WIFI" checked>WiFi APs</label>
+      <label class="engine-check"><input type="checkbox" value="BLUETOOTH">Bluetooth</label>
+      <input class="input-scope" id="scope-note" placeholder="Authorization scope, e.g. 'my own home network' (required)"/>
+      <button class="btn-scan" id="scan-btn" onclick="startScan()">⚡ START SCAN</button>
+    </div>
+    <div class="devices-grid" id="device-grid">
+      <div class="no-devices">◈ No assets recorded yet — run a scan to populate the inventory</div>
+    </div>
+  </div>
+
+  <div class="log-panel">
+    <div class="log-header">
+      <h3>◆ SCAN LOG</h3>
+      <button class="btn-clear" onclick="clearLog()">CLEAR</button>
+    </div>
+    <div class="log-body" id="log-body"></div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let user = null, allDevices = [], currentProto = 'ALL', pollTimer = null;
+
+function logout() { localStorage.removeItem('ndh_user'); window.location.href='login.html'; }
+
+function initUser() {
+  const raw = localStorage.getItem('ndh_user');
+  if (!raw) { window.location.href='login.html'; return; }
+  user = JSON.parse(raw);
+  document.getElementById('username').textContent = user.name || user.email;
+  document.getElementById('userrole').textContent  = user.role || 'USER';
+}
+
+async function loadStats() {
+  try {
+    const r = await fetch(`${API}/api/devices/stats`);
+    const s = await r.json();
+    document.getElementById('s-total').textContent  = s.total || 0;
+    document.getElementById('s-active').textContent = s.active_last_hour || 0;
+    const byProto = {};
+    (s.by_protocol||[]).forEach(p => byProto[p.protocol] = p.count);
+    document.getElementById('s-lan').textContent  = byProto['LAN']||0;
+    document.getElementById('s-wifi').textContent = byProto['WIFI_AP']||0;
+    document.getElementById('s-bt').textContent   = byProto['BLUETOOTH']||0;
+    const rs = await fetch(`${API}/api/scans?user_id=${user.id}`);
+    const sessions = await rs.json();
+    document.getElementById('s-sessions').textContent = sessions.length || 0;
+  } catch(e) {}
+}
+
+async function loadDevices() {
+  try {
+    const r = await fetch(`${API}/api/devices`);
+    allDevices = await r.json();
+    renderDevices();
+    loadStats();
+  } catch(e) {}
+}
+
+function filterProto(proto) {
+  currentProto = proto;
+  document.querySelectorAll('.proto-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(`tab-${proto}`).classList.add('active');
+  renderDevices();
+}
+
+function protoColor(p){ return {LAN:'#00c2ff', WIFI_AP:'#00ff88', BLUETOOTH:'#9944ff'}[p] || '#00ff41'; }
+
+function renderDevices() {
+  const grid = document.getElementById('device-grid');
+  const filtered = currentProto === 'ALL' ? allDevices : allDevices.filter(d => d.protocol === currentProto);
+
+  if (!filtered.length) {
+    grid.innerHTML = '<div class="no-devices">◈ No assets recorded yet — run a scan to populate the inventory</div>';
+    return;
+  }
+
+  grid.innerHTML = filtered.map(d => {
+    const proto = d.protocol || '';
+    const color = protoColor(proto);
+    const payload = d.payload || {};
+    const sig = d.signal_strength;
+    const canProbe = proto === 'LAN' && d.ip_address;
+
+    return `<div class="device-card">
+      <div class="dev-header">
+        <div>
+          <div class="dev-name" style="color:${color}">${escHtml(d.hostname || d.device_key || 'Unknown')}</div>
+          <div class="dev-type">${escHtml(d.vendor||'Unknown vendor')} · <span style="color:${color}">${proto}</span></div>
+        </div>
+        <span class="badge">${proto}</span>
+      </div>
+      <div class="dev-info">
+        <div class="dev-info-row">Key: <span>${escHtml(d.device_key||'N/A')}</span></div>
+        <div class="dev-info-row">IP: <span>${escHtml(d.ip_address||'N/A')}</span></div>
+        ${payload.ssid ? `<div class="dev-info-row">SSID: <span>${escHtml(payload.ssid)}</span></div>` : ''}
+        ${payload.channel ? `<div class="dev-info-row">Ch: <span>${escHtml(String(payload.channel))}</span></div>` : ''}
+        ${payload.security ? `<div class="dev-info-row">Security: <span>${escHtml(payload.security)}</span></div>` : ''}
+        <div class="dev-info-row">First seen: <span>${escHtml(fmtTime(d.first_seen))}</span></div>
+        <div class="dev-info-row">Last seen: <span>${escHtml(fmtTime(d.last_seen))}</span></div>
+      </div>
+      <div class="dev-footer">
+        <div class="dev-signal">RSSI: <span>${sig!=null ? sig+' dBm' : 'N/A'}</span></div>
+        ${canProbe ? `<button class="btn-mini" onclick="probeServices(${d.id}, this)">nmap -sV</button>` : ''}
+      </div>
+      <div class="svc-list" id="svc-${d.id}"></div>
+    </div>`;
+  }).join('');
+}
+
+async function probeServices(deviceId, btn) {
+  btn.textContent = '...';
+  try {
+    const r = await fetch(`${API}/api/services/device/${deviceId}/scan`, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({})
+    });
+    const rows = await r.json();
+    const box = document.getElementById(`svc-${deviceId}`);
+    if (r.ok) {
+      box.innerHTML = rows.length
+        ? rows.map(s => `${s.port}/${s.proto} ${s.state} — ${s.service_name||'?'} ${s.product||''} ${s.version||''}`).join('<br>')
+        : 'No open ports found';
+      box.classList.add('open');
+      addLog('INFO', `nmap -sV on device #${deviceId}: ${rows.length} service row(s)`);
+    } else {
+      addLog('ERROR', `nmap failed: ${rows.error}`);
+    }
+  } catch(e) {
+    addLog('ERROR', 'nmap request failed');
+  }
+  btn.textContent = 'nmap -sV';
+}
+
+function fmtTime(t){ if(!t) return 'N/A'; return t.replace('T',' ').substring(0,19); }
+
+async function startScan() {
+  const btn = document.getElementById('scan-btn');
+  if (btn.classList.contains('scanning')) return;
+
+  const engines = Array.from(document.querySelectorAll('.engine-check input:checked')).map(el => el.value);
+  const scopeNote = document.getElementById('scope-note').value.trim();
+
+  if (!engines.length) { addLog('ERROR', 'Select at least one engine'); return; }
+  if (!scopeNote) { addLog('ERROR', 'Authorization scope is required before scanning'); return; }
+
+  btn.classList.add('scanning');
+  btn.textContent = '⟳ SCANNING...';
+  addLog('INFO', `Starting scan — engines: ${engines.join(', ')}`);
+
+  try {
+    const r = await fetch(`${API}/api/scans`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({user_id: user.id, engines, scope_note: scopeNote})
+    });
+    const session = await r.json();
+    if (!r.ok) { addLog('ERROR', session.error || 'Scan rejected'); resetScanBtn(); return; }
+    addLog('INFO', `Session #${session.id} started`);
+    pollSession(session.id);
+  } catch(e) {
+    addLog('ERROR', 'Scan request failed — server unreachable');
+    resetScanBtn();
+  }
+}
+
+async function pollSession(sid) {
+  clearInterval(pollTimer);
+  let attempts = 0;
+  pollTimer = setInterval(async () => {
+    attempts++;
+    try {
+      const lr = await fetch(`${API}/api/scans/${sid}/logs?limit=20`);
+      const logs = await lr.json();
+      logs.reverse().forEach(l => {
+        if (!document.querySelector(`[data-logid="${l.id}"]`)) addLog(l.level||'INFO', l.message, l.id);
+      });
+      const sr = await fetch(`${API}/api/scans/${sid}`);
+      const data = await sr.json();
+      const status = data.session?.status;
+      if (status === 'COMPLETE' || status === 'FAILED' || attempts > 60) {
+        clearInterval(pollTimer);
+        addLog(status==='COMPLETE'?'INFO':'ERROR', `[${status}] Session #${sid} — ${data.session?.devices_found||0} device(s)`);
+        await loadDevices();
+        resetScanBtn();
+      } else {
+        await loadDevices();
+      }
+    } catch(e) { clearInterval(pollTimer); resetScanBtn(); }
+  }, 800);
+}
+
+function resetScanBtn() {
+  const btn = document.getElementById('scan-btn');
+  btn.classList.remove('scanning');
+  btn.textContent = '⚡ START SCAN';
+}
+
+function addLog(level, msg, id=null) {
+  const body = document.getElementById('log-body');
+  const ts = new Date().toLocaleTimeString('en-GB',{hour12:false});
+  const div = document.createElement('div');
+  div.className = `log-entry ${level}`;
+  if(id) div.setAttribute('data-logid', id);
+  div.innerHTML = `<span class="log-ts">[${ts}]</span>${escHtml(msg)}`;
+  body.prepend(div);
+  while(body.children.length > 300) body.removeChild(body.lastChild);
+}
+
+function clearLog() { document.getElementById('log-body').innerHTML=''; }
+function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+initUser();
+loadDevices();
+setInterval(loadDevices, 8000);
+addLog('INFO','Dashboard initialized — NDH v9.11 (asset inventory mode)');
+addLog('INFO','Engines available: ARP (LAN), WiFi AP scan, Bluetooth discovery');
+</script>
+</body>
+</html>

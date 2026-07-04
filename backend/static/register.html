@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>NDH v9.11 — Register</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#0a0a0a;font-family:'Courier New',monospace;display:flex;align-items:center;justify-content:center;min-height:100vh;overflow:hidden;}
+  .bg-grid{position:fixed;inset:0;background-image:linear-gradient(rgba(0,255,65,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,255,65,.04) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;}
+  .container{position:relative;z-index:10;width:420px;}
+  .logo{text-align:center;margin-bottom:28px;}
+  .logo h1{color:#00ff41;font-size:22px;font-weight:bold;letter-spacing:3px;text-shadow:0 0 10px #00ff41;}
+  .logo p{color:#00cc33;font-size:11px;letter-spacing:2px;margin-top:4px;opacity:.8;}
+  .card{background:rgba(0,20,0,.85);border:1px solid #00ff41;border-radius:4px;padding:36px;box-shadow:0 0 40px rgba(0,255,65,.15);}
+  .card-header{text-align:center;margin-bottom:24px;}
+  .card-header h2{color:#00ff41;font-size:14px;letter-spacing:2px;}
+  .field{margin-bottom:16px;}
+  label{display:block;color:#00cc33;font-size:11px;letter-spacing:1px;margin-bottom:7px;}
+  input,select{width:100%;background:rgba(0,255,65,.05);border:1px solid #00ff4166;border-radius:2px;padding:11px 14px;color:#00ff41;font-family:'Courier New',monospace;font-size:13px;outline:none;transition:.2s;}
+  input:focus,select:focus{border-color:#00ff41;box-shadow:0 0 12px rgba(0,255,65,.2);}
+  select option{background:#0a0a0a;}
+  .btn{width:100%;padding:13px;background:transparent;border:1px solid #00ff41;color:#00ff41;font-family:'Courier New',monospace;font-size:13px;letter-spacing:2px;cursor:pointer;border-radius:2px;transition:.2s;margin-top:8px;}
+  .btn:hover{background:rgba(0,255,65,.1);box-shadow:0 0 20px rgba(0,255,65,.3);}
+  .error{background:rgba(255,0,0,.1);border:1px solid #ff000066;color:#ff4444;padding:10px 14px;border-radius:2px;font-size:12px;margin-bottom:16px;display:none;}
+  .success{background:rgba(0,255,65,.1);border:1px solid #00ff4166;color:#00ff41;padding:10px 14px;border-radius:2px;font-size:12px;margin-bottom:16px;display:none;}
+  .footer{text-align:center;margin-top:16px;color:#00ff4144;font-size:11px;}
+  .footer a{color:#00ff4166;text-decoration:none;}
+  .scanline{position:fixed;top:0;left:0;width:100%;height:2px;background:linear-gradient(90deg,transparent,#00ff41,transparent);animation:scan 4s linear infinite;opacity:.3;pointer-events:none;}
+  @keyframes scan{0%{top:-2px;}100%{top:100vh;}}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="scanline"></div>
+<div class="container">
+  <div class="logo">
+    <h1>◈ NEARBY DEVICE HUNTER</h1>
+    <p>◆ v9.11 · REGISTER NEW OPERATOR ◆</p>
+  </div>
+  <div class="card">
+    <div class="card-header"><h2>CREATE ACCOUNT</h2></div>
+    <div class="error" id="err"></div>
+    <div class="success" id="ok"></div>
+    <div class="field"><label>▸ FULL NAME</label><input type="text" id="name" placeholder="Operator Name"/></div>
+    <div class="field"><label>▸ EMAIL</label><input type="email" id="email" placeholder="operator@ndh.local"/></div>
+    <div class="field"><label>▸ PASSWORD</label><input type="password" id="pass" placeholder="Min 6 characters"/></div>
+    <div class="field">
+      <label>▸ ROLE</label>
+      <!-- Self-registration is USER-only; ADMIN is granted separately, not chosen here. -->
+    </div>
+    <button class="btn" onclick="doRegister()">[ CREATE ACCOUNT ]</button>
+    <div class="footer">Already registered? <a href="login.html">Login here</a></div>
+  </div>
+</div>
+<script>
+const API = window.location.origin;
+async function doRegister() {
+  const name=document.getElementById('name').value.trim();
+  const email=document.getElementById('email').value.trim();
+  const pass=document.getElementById('pass').value;
+  const role='USER'; // self-registration is always USER; admin is granted out-of-band
+  document.getElementById('err').style.display='none';
+  document.getElementById('ok').style.display='none';
+  if(!name||!email||!pass){showErr('All fields are required.');return;}
+  if(pass.length<6){showErr('Password must be at least 6 characters.');return;}
+  try{
+    const r=await fetch(`${API}/api/users/register`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,password:pass,role})});
+    const d=await r.json();
+    if(!r.ok){showErr(d.error||'Registration failed');return;}
+    document.getElementById('ok').textContent='✔ Account created! Redirecting to login...';
+    document.getElementById('ok').style.display='block';
+    setTimeout(()=>window.location.href='login.html',1800);
+  }catch(e){showErr('Cannot connect to server.');}
+}
+function showErr(msg){const e=document.getElementById('err');e.textContent='⚠ '+msg;e.style.display='block';}
+</script>
+</body>
+</html>

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Nearby Device Hunter v9.11 — Technical Manual</title>
+<style>
+:root{
+  --ink:#141a1f; --paper:#f7f5f0; --line:#d9d4c7; --accent:#1f6f5c; --accent2:#a8501f;
+  --mono:'JetBrains Mono','Courier New',monospace; --sans:'Inter',-apple-system,Segoe UI,sans-serif;
+  --code-bg:#101613;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.65;}
+.wrap{max-width:880px;margin:0 auto;padding:0 28px 90px;}
+header.hero{background:var(--ink);color:var(--paper);padding:64px 28px 48px;}
+.hero-inner{max-width:880px;margin:0 auto;}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:3px;color:#7fbfa9;text-transform:uppercase;}
+h1{font-size:40px;margin:10px 0 6px;letter-spacing:-0.5px;}
+.subtitle{font-size:17px;color:#c8c3b6;max-width:620px;}
+.badgebar{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px;}
+.badge{font-family:var(--mono);font-size:11px;padding:5px 10px;border:1px solid #3a453f;border-radius:3px;color:#cfe;letter-spacing:.5px;}
+.scope-banner{background:#fff3e6;border:1px solid var(--accent2);border-left:5px solid var(--accent2);padding:16px 20px;margin:28px 0;border-radius:2px;font-size:14.5px;}
+.scope-banner strong{color:var(--accent2);}
+h2{font-size:24px;margin-top:56px;padding-bottom:10px;border-bottom:2px solid var(--ink);letter-spacing:-0.2px;}
+h3{font-size:17px;margin-top:32px;color:var(--accent);font-family:var(--mono);letter-spacing:.3px;}
+p{font-size:15.5px;}
+code{font-family:var(--mono);background:#eae6da;padding:1px 6px;border-radius:3px;font-size:13.5px;}
+pre{background:var(--code-bg);color:#d9f2e6;padding:16px 18px;border-radius:6px;overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.6;}
+pre code{background:none;padding:0;color:inherit;}
+table{width:100%;border-collapse:collapse;margin:18px 0;font-size:13.5px;}
+th{background:var(--ink);color:var(--paper);text-align:left;padding:9px 12px;font-family:var(--mono);font-size:11.5px;letter-spacing:.5px;text-transform:uppercase;}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top;}
+tr:nth-child(even) td{background:#eeeae0;}
+.tag{font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:3px;background:#e0ece7;color:var(--accent);}
+.tag.warn{background:#f7e6d8;color:var(--accent2);}
+.card{border:1px solid var(--line);border-radius:6px;padding:18px 20px;margin:16px 0;background:#fffdf9;}
+.card h4{margin:0 0 8px;font-family:var(--mono);font-size:14px;}
+.small{font-size:13px;color:#5a5449;}
+.flow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0;font-family:var(--mono);font-size:12.5px;}
+.flow .step{background:var(--ink);color:var(--paper);padding:8px 12px;border-radius:4px;}
+.flow .arrow{color:var(--accent2);font-weight:bold;}
+footer{margin-top:70px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:#7a7466;font-family:var(--mono);}
+ul,ol{font-size:15.5px;}
+.toc{display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;font-family:var(--mono);font-size:13px;margin-top:24px;}
+.toc a{color:#cfe;text-decoration:none;border-bottom:1px dotted #4a554d;}
+.toc a:hover{color:#fff;}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">Technical Manual · v9.11</div>
+    <h1>Nearby Device Hunter</h1>
+    <p class="subtitle">A real-time network asset-inventory pipeline for LAN, WiFi, and Bluetooth
+    discovery — built for site surveys, university coursework, and honest network visibility.
+    No simulated data. No credential attacks.</p>
+    <div class="badgebar">
+      <span class="badge">SQLite backend</span>
+      <span class="badge">arp-scan · nmap · nmcli · bluetoothctl</span>
+      <span class="badge">Flask REST API</span>
+      <span class="badge">No monitor mode</span>
+      <span class="badge">No handshake capture</span>
+    </div>
+    <div class="toc">
+      <a href="#intro">1. Introduction</a>
+      <a href="#why">2. Why asset inventory matters</a>
+      <a href="#schema">3. Database schema</a>
+      <a href="#mapping">4. Engine-to-tool mapping</a>
+      <a href="#execution">5. Execution guide</a>
+      <a href="#scope">6. Authorization &amp; scope</a>
+      <a href="#outofscope">7. What this tool deliberately does not do</a>
+      <a href="#errors">8. Failure modes &amp; error handling</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+<div class="scope-banner">
+  <strong>Authorization notice.</strong> This tool is built to scan networks and devices you own
+  or are explicitly authorized to assess — your own home network, or a university lab environment
+  approved by a supervisor or ethics board. Every scan session in this build requires a
+  <code>scope_note</code> describing that authorization before it will run. The tool logs the
+  statement; it does not and cannot verify it — that responsibility sits with the operator.
+</div>
+
+<h2 id="intro">1. Introduction</h2>
+<p>Nearby Device Hunter is a lightweight network asset-inventory utility. It answers a narrow,
+practical question — <em>what is currently reachable on this LAN, what WiFi access points are
+broadcasting nearby, and what Bluetooth devices are advertising in range</em> — and records the
+answer in a structured, queryable database indexed by each asset's physical identifier (MAC
+address or BLE address).</p>
+<p>It is intentionally scoped to <strong>discovery</strong>, not access. It does not attempt to
+join, authenticate to, or extract data from anything it finds. Every value stored in the database
+is something a standard, unprivileged (or minimally-privileged) system command already reports —
+this tool's job is to run those commands on a schedule, parse their output reliably, and keep a
+history of what has been seen and when.</p>
+
+<h2 id="why">2. Why asset inventory matters</h2>
+<p>Three concrete, defensible use cases motivate this design:</p>
+<div class="card">
+  <h4>Unauthorized device detection</h4>
+  <p class="small">A device on the LAN that wasn't there yesterday — a new MAC address, a new
+  hostname — is exactly the kind of change a lightweight ARP-based inventory surfaces cheaply,
+  without needing a commercial NAC product.</p>
+</div>
+<div class="card">
+  <h4>Site survey / WiFi coverage checks</h4>
+  <p class="small">Recording SSIDs, channels, and signal strength over time from standard
+  <code>nmcli</code> scans is the same data a site surveyor collects manually with a laptop —
+  just persisted and timestamped instead of read off a screen once.</p>
+</div>
+<div class="card">
+  <h4>Coursework / dissertation demonstration</h4>
+  <p class="small">A working, ethically-scoped discovery pipeline — real subprocess integration,
+  a normalized schema, clean failure handling — demonstrates the same systems-engineering skill
+  as a more aggressive tool, without requiring monitor-mode hardware or an authorization
+  framework beyond "my own network."</p>
+</div>
+
+<h2 id="schema">3. Database schema</h2>
+<p>SQLite, in WAL mode. Five tables. Devices are <strong>upserted</strong> on
+<code>(device_key, protocol)</code> — a rescan of a known device updates <code>last_seen</code>
+and its live fields rather than creating a duplicate row.</p>
+<pre><code>devices
+  id                INTEGER PK
+  device_key        TEXT     -- MAC address (LAN/BLUETOOTH) or BSSID (WIFI_AP)
+  protocol          TEXT     -- LAN | WIFI_AP | BLUETOOTH
+  ip_address        TEXT
+  hostname          TEXT
+  vendor            TEXT     -- resolved from OUI where available
+  signal_strength   INTEGER  -- RSSI in dBm, NULL if not applicable
+  payload           TEXT     -- JSON: ssid, channel, security, etc.
+  first_seen        DATETIME
+  last_seen         DATETIME
+  last_session_id   INTEGER  FK -> scan_sessions.id
+  UNIQUE(device_key, protocol)
+
+scan_sessions
+  id             INTEGER PK
+  user_id        INTEGER FK -> users.id
+  engines        TEXT      -- e.g. "ARP,WIFI"
+  scope_note     TEXT      -- operator's self-attested authorization statement
+  status         TEXT      -- RUNNING | COMPLETE | FAILED
+  devices_found  INTEGER
+  started_at     DATETIME
+  ended_at       DATETIME
+
+scan_logs
+  id          INTEGER PK
+  session_id  INTEGER FK
+  level       TEXT   -- INFO | WARN | ERROR
+  engine      TEXT
+  message     TEXT
+  logged_at   DATETIME
+
+services              -- real nmap -sV output, no CVE/exploit inference
+  id            INTEGER PK
+  device_id     INTEGER FK -> devices.id
+  session_id    INTEGER FK
+  port          INTEGER
+  proto         TEXT   -- tcp | udp
+  state         TEXT
+  service_name  TEXT
+  product       TEXT
+  version       TEXT
+
+users
+  id             INTEGER PK
+  name, email    TEXT
+  password_hash  TEXT   -- PBKDF2-HMAC-SHA256, 200k iterations
+  salt           TEXT   -- per-user random salt
+  role           TEXT   -- USER | ADMIN (self-registration is always USER)
+  api_key        TEXT
+</code></pre>
+
+<h2 id="mapping">4. Engine-to-tool mapping</h2>
+<p>Three discovery engines are implemented, each calling one real Linux command via
+<code>subprocess.run</code> in list form (never <code>shell=True</code>), with an explicit
+timeout and structured error handling.</p>
+<table>
+<tr><th>Engine</th><th>Command</th><th>Privilege needed</th><th>What it captures</th></tr>
+<tr>
+  <td><span class="tag">ARP</span></td>
+  <td><code>arp-scan --localnet --quiet --ignoredups</code></td>
+  <td>CAP_NET_RAW (root, or <code>setcap</code>)</td>
+  <td>IP, MAC, vendor for every host answering ARP on the local subnet.</td>
+</tr>
+<tr>
+  <td><span class="tag">WIFI</span></td>
+  <td><code>nmcli -t -f SSID,BSSID,CHAN,FREQ,SIGNAL,SECURITY device wifi list</code></td>
+  <td>None — standard NIC scan</td>
+  <td>SSID, BSSID, channel, frequency, signal, security type of nearby APs.
+  <strong>No monitor mode.</strong></td>
+</tr>
+<tr>
+  <td><span class="tag">BLUETOOTH</span></td>
+  <td><code>bluetoothctl</code> (scripted: <code>select</code> → <code>scan on</code> →
+  <code>devices</code>)</td>
+  <td>Access to the host's <code>hci0</code> adapter (usually via the <code>bluetooth</code>
+  group)</td>
+  <td>MAC address and advertised name of nearby classic/BLE devices.</td>
+</tr>
+<tr>
+  <td><span class="tag warn">on-demand</span></td>
+  <td><code>nmap -sV -Pn --open -oX -</code> (single host, opt-in per device)</td>
+  <td>None for <code>-sV</code>; <code>-O</code> needs root and is disabled by default</td>
+  <td>Open TCP ports with service name/product/version banners for one already-discovered LAN
+  host, triggered explicitly from the dashboard — not run automatically against every host.</td>
+</tr>
+</table>
+
+<h2 id="execution">5. Execution guide</h2>
+<div class="flow">
+  <span class="step">install system tools</span><span class="arrow">→</span>
+  <span class="step">grant minimal privilege</span><span class="arrow">→</span>
+  <span class="step">pip install -r requirements.txt</span><span class="arrow">→</span>
+  <span class="step">python3 app.py</span><span class="arrow">→</span>
+  <span class="step">register → scan → review inventory</span>
+</div>
+
+<h3>5.1 Install system dependencies (Debian/Ubuntu)</h3>
+<pre><code>sudo apt update
+sudo apt install arp-scan nmap network-manager bluez</code></pre>
+
+<h3>5.2 Grant the minimum privilege each engine needs</h3>
+<pre><code># arp-scan needs raw sockets — either run the whole app with sudo, or
+# grant the capability to the binary directly (preferred: least privilege)
+sudo setcap cap_net_raw+eip $(which arp-scan)
+
+# bluetoothctl needs the invoking user in the 'bluetooth' group
+sudo usermod -aG bluetooth $USER   # log out/in to take effect
+
+# nmcli and nmap -sV need no elevated privilege for the modes this build uses</code></pre>
+
+<h3>5.3 Install and run the application</h3>
+<pre><code>cd backend
+python3 -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env      # edit HOST/PORT if needed
+python3 app.py</code></pre>
+<p>The startup banner prints a live check of which system tools it found on <code>PATH</code>,
+so a missing dependency is visible immediately rather than surfacing as a silent scan failure
+later.</p>
+
+<h3>5.4 Using the dashboard</h3>
+<ol>
+  <li>Register an account at <code>/register.html</code>, then log in.</li>
+  <li>Tick the engines you want (ARP / WiFi / Bluetooth).</li>
+  <li>Fill in the <strong>authorization scope</strong> field — e.g. "my own home network" —
+  this is required before the scan button will submit.</li>
+  <li>Click <strong>Start Scan</strong>. Sessions run in a background thread; the log panel
+  streams progress per engine.</li>
+  <li>Discovered assets appear as cards, deduplicated by device key. Re-running a scan updates
+  <code>last_seen</code> on devices already known rather than duplicating them.</li>
+  <li>For a LAN host, an optional <strong>nmap -sV</strong> button runs a single-target active
+  service scan on demand.</li>
+</ol>
+
+<h2 id="scope">6. Authorization &amp; scope</h2>
+<p>This is the section a dissertation methodology chapter should mirror. A wireless/network
+discovery project needs a written scope agreed with a supervisor (and, for anything beyond a
+personal home network, an ethics/risk sign-off) before data collection begins. Concretely:</p>
+<ul>
+  <li>State exactly which network(s) and physical space the tool will run against.</li>
+  <li>State who owns that network and confirm you have permission.</li>
+  <li>Retain scan data only as long as the coursework requires, and avoid recording other
+  people's device data (hostnames, vendor info) beyond what's needed to demonstrate the
+  pipeline — anonymize or truncate in your write-up.</li>
+  <li>The <code>scope_note</code> field in this build exists to make that authorization
+  statement a first-class, logged part of every scan — treat it as documentation, not a
+  formality.</li>
+</ul>
+
+<h2 id="outofscope">7. What this tool deliberately does not do</h2>
+<p>These exclusions are the actual security boundary of the project, not omissions to fill in
+later:</p>
+<table>
+<tr><th>Not implemented</th><th>Why</th></tr>
+<tr><td>Monitor-mode capture (<code>airmon-ng</code> / <code>airodump-ng</code>)</td>
+    <td>The standard first step of offline WPA/WPA2 handshake cracking. Out of scope for a
+    discovery/inventory tool.</td></tr>
+<tr><td>Credential brute-forcing or "cracking" of any kind</td>
+    <td>Attempts to gain access rather than observe presence.</td></tr>
+<tr><td>NFC / Zigbee / IR modules</td>
+    <td>Proximity-read and remote-control capture protocols are a different problem class
+    (physical proximity, specialized hardware) than LAN/RF asset inventory and were dropped
+    from this build's scope.</td></tr>
+<tr><td>OS fingerprinting (<code>nmap -O</code>) by default</td>
+    <td>Needs raw-socket privilege beyond service scanning; available as an explicit flag for an
+    operator who is root and has decided they need it.</td></tr>
+</table>
+
+<h2 id="errors">8. Failure modes &amp; error handling</h2>
+<p>Every engine call is wrapped so a missing dependency, missing privilege, or detached
+interface produces a clear, logged message instead of a stack trace:</p>
+<table>
+<tr><th>Condition</th><th>Detection</th><th>Result</th></tr>
+<tr><td>Binary not installed</td><td><code>shutil.which()</code> returns <code>None</code></td>
+    <td><code>ScanError</code>: "'arp-scan' is not installed or not on PATH"</td></tr>
+<tr><td>Insufficient privilege</td><td>stderr matches "operation not permitted" / "must be
+    root"</td><td><code>ScanError</code>: suggests <code>sudo</code> or <code>setcap</code></td></tr>
+<tr><td>Interface missing/detached</td><td>stderr matches "no such device/interface"</td>
+    <td><code>ScanError</code>: "network interface not found or detached"</td></tr>
+<tr><td>Command hangs</td><td><code>subprocess.TimeoutExpired</code></td>
+    <td><code>ScanError</code>: "timed out after Ns"</td></tr>
+<tr><td>One engine fails, others requested</td><td>caught per-engine in
+    <code>run_scan()</code></td><td>Other engines still run; session status is <code>COMPLETE</code>
+    with an errors list logged, not a hard failure</td></tr>
+</table>
+
+<footer>
+  Nearby Device Hunter v9.11 — Network Asset Inventory Manual. Built for coursework and personal
+  network use. Scan only what you own or are authorized to assess.
+</footer>
+</div>
+</body>
+</html>

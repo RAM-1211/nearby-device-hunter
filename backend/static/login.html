@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>NDH v9.11 — Login</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:#0a0a0a;font-family:'Courier New',monospace;display:flex;align-items:center;justify-content:center;min-height:100vh;overflow:hidden;}
+  .bg-grid{position:fixed;inset:0;background-image:linear-gradient(rgba(0,255,65,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,255,65,.04) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;}
+  .container{position:relative;z-index:10;width:420px;}
+  .logo{text-align:center;margin-bottom:32px;}
+  .logo-icon{font-size:48px;animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{text-shadow:0 0 20px #00ff41;}50%{text-shadow:0 0 40px #00ff41,0 0 60px #00cc33;}}
+  .logo h1{color:#00ff41;font-size:22px;font-weight:bold;letter-spacing:3px;text-shadow:0 0 10px #00ff41;}
+  .logo p{color:#00cc33;font-size:11px;letter-spacing:2px;margin-top:4px;opacity:.8;}
+  .card{background:rgba(0,20,0,.85);border:1px solid #00ff41;border-radius:4px;padding:36px;box-shadow:0 0 40px rgba(0,255,65,.15),inset 0 0 40px rgba(0,255,65,.03);}
+  .card-header{text-align:center;margin-bottom:28px;}
+  .card-header h2{color:#00ff41;font-size:14px;letter-spacing:2px;}
+  .card-header p{color:#666;font-size:11px;margin-top:6px;}
+  .field{margin-bottom:20px;}
+  label{display:block;color:#00cc33;font-size:11px;letter-spacing:1px;margin-bottom:8px;}
+  input{width:100%;background:rgba(0,255,65,.05);border:1px solid #00ff4166;border-radius:2px;padding:12px 14px;color:#00ff41;font-family:'Courier New',monospace;font-size:13px;outline:none;transition:.2s;}
+  input:focus{border-color:#00ff41;box-shadow:0 0 12px rgba(0,255,65,.2);}
+  input::placeholder{color:#333;}
+  .btn{width:100%;padding:13px;background:transparent;border:1px solid #00ff41;color:#00ff41;font-family:'Courier New',monospace;font-size:13px;letter-spacing:2px;cursor:pointer;border-radius:2px;transition:.2s;margin-top:8px;}
+  .btn:hover{background:rgba(0,255,65,.1);box-shadow:0 0 20px rgba(0,255,65,.3);}
+  .btn:active{background:rgba(0,255,65,.2);}
+  .error{background:rgba(255,0,0,.1);border:1px solid #ff000066;color:#ff4444;padding:10px 14px;border-radius:2px;font-size:12px;margin-bottom:16px;display:none;}
+  .footer{text-align:center;margin-top:20px;color:#333;font-size:10px;letter-spacing:1px;}
+  .footer a{color:#00ff4166;text-decoration:none;}
+  .scanline{position:fixed;top:0;left:0;width:100%;height:2px;background:linear-gradient(90deg,transparent,#00ff41,transparent);animation:scan 4s linear infinite;opacity:.3;pointer-events:none;}
+  @keyframes scan{0%{top:-2px;}100%{top:100vh;}}
+  .status-dot{display:inline-block;width:6px;height:6px;background:#00ff41;border-radius:50%;margin-right:6px;animation:blink 1s infinite;}
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="scanline"></div>
+<div class="container">
+  <div class="logo">
+    <div class="logo-icon">◈</div>
+    <h1>NEARBY DEVICE HUNTER</h1>
+    <p>◆ v9.11 · MULTI-PROTOCOL SCANNER ◆</p>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <h2><span class="status-dot"></span>OPERATOR LOGIN</h2>
+      <p>Authorized Personnel Only</p>
+    </div>
+    <div class="error" id="err"></div>
+    <div class="field">
+      <label>▸ EMAIL ADDRESS</label>
+      <input type="email" id="email" placeholder="admin@ndh.local" autocomplete="off"/>
+    </div>
+    <div class="field">
+      <label>▸ PASSWORD</label>
+      <input type="password" id="pass" placeholder="••••••••" autocomplete="off"/>
+    </div>
+    <button class="btn" onclick="doLogin()">[ AUTHENTICATE ]</button>
+    <div class="footer" style="margin-top:16px;">
+      <p style="color:#00ff4144;">Don't have an account? <a href="register.html">Register</a></p>
+    </div>
+  </div>
+  <div class="footer">NDH v9.11 · WiFi · Bluetooth · NFC · Zigbee · IR</div>
+</div>
+<script>
+const API = window.location.origin;
+
+document.getElementById('pass').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+document.getElementById('email').addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+
+async function doLogin() {
+  const email = document.getElementById('email').value.trim();
+  const pass  = document.getElementById('pass').value;
+  const err   = document.getElementById('err');
+  err.style.display = 'none';
+  if (!email || !pass) { showErr('Enter email and password.'); return; }
+  try {
+    const r = await fetch(`${API}/api/users/login`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({email, password: pass})
+    });
+    const d = await r.json();
+    if (!r.ok) { showErr(d.error || 'Login failed'); return; }
+    localStorage.setItem('ndh_user', JSON.stringify(d));
+    window.location.href = 'dashboard.html';
+  } catch(e) { showErr('Cannot connect to server. Is backend running?'); }
+}
+
+function showErr(msg) {
+  const e = document.getElementById('err');
+  e.textContent = '⚠ ' + msg;
+  e.style.display = 'block';
+}
+</script>
+</body>
+</html>
