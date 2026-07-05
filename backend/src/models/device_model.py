@@ -1,6 +1,6 @@
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
-from src.database import execute_query, execute_one
+from src.database import execute_query, execute_one, USE_POSTGRES
 import json
 
 
@@ -80,8 +80,14 @@ class DeviceModel:
         by_proto = execute_query(
             "SELECT protocol, COUNT(*) as count FROM devices GROUP BY protocol"
         )
-        stale_cutoff = "datetime('now', '-1 hour')"
-        active = execute_one(
-            f"SELECT COUNT(*) as c FROM devices WHERE last_seen >= {stale_cutoff}"
-        )['c']
+        # NOTE: "last hour" cutoff uses backend-specific syntax, since
+        # Postgres and SQLite disagree on relative-time expressions.
+        if USE_POSTGRES:
+            active = execute_one(
+                "SELECT COUNT(*) as c FROM devices WHERE last_seen >= NOW() - INTERVAL '1 hour'"
+            )['c']
+        else:
+            active = execute_one(
+                "SELECT COUNT(*) as c FROM devices WHERE last_seen >= datetime('now', '-1 hour')"
+            )['c']
         return {'total': total, 'active_last_hour': active, 'by_protocol': by_proto}
