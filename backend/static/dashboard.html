@@ -6,33 +6,35 @@
 <title>NDH v9.11 — Nearby Device Hunter (Asset Inventory)</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
-:root{--green:#00ff41;--green2:#00cc33;--dim:#556;--yellow:#ffcc00;--blue:#00aaff;--red:#ff4444;--bg:#060606;--bg2:#0a0f0a;--bg3:#0d1a0d;--border:#00ff4133;}
-body{background:var(--bg);color:var(--green);font-family:'Courier New',monospace;font-size:13px;overflow-x:hidden;}
+:root{--green:#00ff41;--green2:#00cc33;--dim:#556;--yellow:#ffcc00;--blue:#00aaff;--red:#ff4444;--purple:#9944ff;--bg:#060606;--bg2:#0a0f0a;--bg3:#0d1a0d;--border:#00ff4133;}
+html,body{height:100%;}
+body{background:var(--bg);color:var(--green);font-family:'Courier New',monospace;font-size:13px;overflow-x:hidden;display:flex;flex-direction:column;height:100vh;}
 
-.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;background:rgba(0,20,0,.95);border-bottom:1px solid var(--green);position:sticky;top:0;z-index:100;}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;background:rgba(0,20,0,.95);border-bottom:1px solid var(--green);flex:0 0 auto;}
 .logo-text{font-size:15px;font-weight:bold;letter-spacing:2px;color:var(--green);text-shadow:0 0 10px var(--green);}
 .logo-text span{color:var(--green2);margin:0 8px;}
 .proto-tabs{display:flex;gap:6px;}
-.proto-tab{padding:5px 14px;border:1px solid var(--border);border-radius:2px;cursor:pointer;font-family:'Courier New',monospace;font-size:11px;letter-spacing:1px;color:var(--green2);background:transparent;transition:.15s;}
+.proto-tab{padding:5px 14px;border:1px solid var(--border);border-radius:2px;cursor:pointer;font-family:'Courier New',monospace;font-size:11px;letter-spacing:1px;color:var(--green2);background:transparent;transition:.15s;position:relative;}
 .proto-tab.active,.proto-tab:hover{border-color:var(--green);color:var(--green);background:rgba(0,255,65,.08);}
 .proto-tab .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;}
-.dot-lan{background:#00c2ff;} .dot-wifi{background:#00ff88;} .dot-bt{background:#8844ff;}
+.dot-lan{background:#00c2ff;} .dot-wifi{background:#00ff88;} .dot-bt{background:#8844ff;} .dot-ev{background:var(--yellow);}
+.tab-count{display:inline-block;margin-left:6px;font-size:9px;background:rgba(255,204,0,.15);color:var(--yellow);border:1px solid var(--yellow);border-radius:8px;padding:0 5px;}
 .topbar-right{display:flex;align-items:center;gap:16px;}
 .user-badge{color:var(--green2);font-size:11px;letter-spacing:1px;}
 .btn-logout{padding:5px 14px;border:1px solid var(--red);color:var(--red);background:transparent;cursor:pointer;font-family:'Courier New',monospace;font-size:11px;letter-spacing:1px;border-radius:2px;transition:.15s;}
 .btn-logout:hover{background:rgba(255,68,68,.1);}
 
-.notice{background:rgba(255,204,0,.08);border-bottom:1px solid var(--yellow);color:var(--yellow);font-size:11px;padding:6px 20px;letter-spacing:.5px;}
+.notice{background:rgba(255,204,0,.08);border-bottom:1px solid var(--yellow);color:var(--yellow);font-size:11px;padding:6px 20px;letter-spacing:.5px;flex:0 0 auto;}
 
-.statsbar{display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--bg2);}
+.statsbar{display:flex;gap:0;border-bottom:1px solid var(--border);background:var(--bg2);flex:0 0 auto;}
 .stat{flex:1;text-align:center;padding:14px 8px;border-right:1px solid var(--border);}
 .stat:last-child{border-right:none;}
 .stat-val{font-size:26px;font-weight:bold;color:var(--green);text-shadow:0 0 8px var(--green);}
 .stat-lbl{font-size:10px;letter-spacing:2px;color:#555;margin-top:4px;}
 
-.main{display:grid;grid-template-columns:1fr 340px;height:calc(100vh - 52px - 80px - 26px);overflow:hidden;}
-.devices-panel{padding:16px;overflow-y:auto;}
-.log-panel{border-left:1px solid var(--border);display:flex;flex-direction:column;background:var(--bg2);}
+.main{display:grid;grid-template-columns:1fr 340px;flex:1 1 auto;min-height:0;overflow:hidden;}
+.devices-panel{padding:16px;overflow-y:auto;min-height:0;}
+.log-panel{border-left:1px solid var(--border);display:flex;flex-direction:column;background:var(--bg2);min-height:0;}
 
 .scan-controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:center;}
 .engine-check{display:flex;gap:4px;align-items:center;font-size:11px;color:var(--green2);border:1px solid var(--border);padding:8px 10px;border-radius:2px;cursor:pointer;}
@@ -46,28 +48,34 @@ body{background:var(--bg);color:var(--green);font-family:'Courier New',monospace
 @keyframes blink-border{0%,100%{border-color:var(--yellow);}50%{border-color:transparent;}}
 
 .devices-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px;}
-.device-card{background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:16px;transition:.2s;position:relative;}
+.device-card{background:var(--bg3);border:1px solid var(--border);border-radius:3px;padding:16px;transition:.2s;position:relative;cursor:pointer;}
 .device-card:hover{border-color:var(--green);box-shadow:0 0 20px rgba(0,255,65,.1);}
 .dev-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
 .dev-name{font-size:14px;font-weight:bold;}
 .dev-type{font-size:10px;color:#555;margin-top:3px;}
 .badge{font-size:10px;padding:3px 8px;border-radius:2px;font-weight:bold;letter-spacing:1px;white-space:nowrap;border:1px solid var(--border);color:var(--green2);}
+.badge-type{border-color:var(--blue);color:var(--blue);margin-left:6px;}
 .dev-info{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:10px;}
 .dev-info-row{font-size:11px;color:#666;}
 .dev-info-row span{color:var(--green2);}
+
+.meter-row{margin-top:6px;}
+.meter-lbl{display:flex;justify-content:space-between;font-size:10px;color:#667;margin-bottom:2px;}
+.meter-lbl b{color:var(--green2);font-weight:normal;}
+.meter-track{height:6px;border-radius:3px;background:#111;overflow:hidden;border:1px solid var(--border);}
+.meter-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,#ff4444,#ffcc00,#00ff41);transition:width .4s;}
+
 .dev-footer{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;}
 .dev-signal{font-size:11px;color:#555;}
 .dev-signal span{color:var(--green2);}
 .btn-mini{padding:5px 12px;border:1px solid var(--blue);color:var(--blue);background:transparent;font-family:'Courier New',monospace;font-size:10px;letter-spacing:1px;border-radius:2px;cursor:pointer;}
 .btn-mini:hover{background:rgba(0,170,255,.1);}
-.svc-list{margin-top:8px;font-size:10px;color:#789;border-top:1px solid var(--border);padding-top:6px;display:none;}
-.svc-list.open{display:block;}
 
-.log-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.log-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex:0 0 auto;}
 .log-header h3{font-size:12px;letter-spacing:2px;color:var(--green);}
 .btn-clear{background:none;border:1px solid var(--border);color:#555;font-family:'Courier New',monospace;font-size:10px;padding:3px 8px;cursor:pointer;border-radius:2px;}
 .btn-clear:hover{border-color:var(--red);color:var(--red);}
-.log-body{flex:1;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column-reverse;}
+.log-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;scroll-behavior:smooth;}
 .log-entry{font-size:11px;padding:2px 0;line-height:1.6;word-break:break-all;}
 .log-entry.INFO{color:var(--green2);}
 .log-entry.WARN{color:var(--yellow);}
@@ -75,9 +83,47 @@ body{background:var(--bg);color:var(--green);font-family:'Courier New',monospace
 .log-ts{color:#333;margin-right:6px;}
 
 .no-devices{grid-column:1/-1;text-align:center;padding:40px;color:#333;font-size:12px;letter-spacing:1px;}
-::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar{width:6px;}
 ::-webkit-scrollbar-track{background:#0a0a0a;}
-::-webkit-scrollbar-thumb{background:#00ff4133;border-radius:2px;}
+::-webkit-scrollbar-thumb{background:#00ff4133;border-radius:3px;}
+
+/* ---- Events panel ---- */
+.events-list{display:flex;flex-direction:column;gap:8px;}
+.event-row{background:var(--bg3);border:1px solid var(--border);border-left:3px solid var(--yellow);border-radius:2px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;}
+.event-row.acked{opacity:.45;border-left-color:#333;}
+.event-row.IP_CHANGED{border-left-color:var(--blue);}
+.event-type{font-size:10px;letter-spacing:1px;padding:2px 6px;border-radius:2px;border:1px solid var(--yellow);color:var(--yellow);white-space:nowrap;}
+.event-row.IP_CHANGED .event-type{border-color:var(--blue);color:var(--blue);}
+.event-detail{flex:1;font-size:12px;color:var(--green2);}
+.event-time{font-size:10px;color:#555;white-space:nowrap;}
+.btn-ack{padding:4px 10px;font-size:10px;border:1px solid var(--border);background:none;color:#556;border-radius:2px;cursor:pointer;}
+.btn-ack:hover{border-color:var(--green);color:var(--green);}
+
+/* ---- Modal ---- */
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;z-index:500;padding:20px;}
+.modal-backdrop.open{display:flex;}
+.modal-box{width:100%;max-width:560px;max-height:86vh;overflow-y:auto;background:var(--bg3);border:1px solid var(--green);border-radius:4px;box-shadow:0 0 40px rgba(0,255,65,.15);}
+.modal-head{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg3);}
+.modal-title{font-size:15px;font-weight:bold;color:var(--green);text-shadow:0 0 8px var(--green);}
+.modal-sub{font-size:10px;color:#556;margin-top:3px;}
+.modal-close{background:none;border:1px solid var(--red);color:var(--red);width:26px;height:26px;border-radius:2px;cursor:pointer;font-size:14px;line-height:1;}
+.modal-close:hover{background:rgba(255,68,68,.1);}
+.modal-body{padding:18px 20px;}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-bottom:16px;}
+.mfield{font-size:11px;color:#667;border-bottom:1px dotted var(--border);padding-bottom:5px;}
+.mfield b{display:block;color:var(--green2);font-size:12px;font-weight:normal;margin-top:2px;word-break:break-all;}
+.msection-title{font-size:11px;letter-spacing:2px;color:var(--green2);margin:16px 0 8px;border-top:1px solid var(--border);padding-top:14px;}
+.msection-title:first-child{border-top:none;padding-top:0;margin-top:0;}
+.sparkline-wrap{background:#050805;border:1px solid var(--border);border-radius:2px;padding:8px;}
+.sparkline-empty{font-size:11px;color:#444;text-align:center;padding:12px 0;}
+.ports-table{width:100%;font-size:11px;border-collapse:collapse;}
+.ports-table th{text-align:left;color:#556;font-weight:normal;padding:4px 6px;border-bottom:1px solid var(--border);}
+.ports-table td{padding:4px 6px;color:var(--green2);border-bottom:1px solid #111;}
+.ports-empty{font-size:11px;color:#444;padding:8px 0;}
+.btn-full{width:100%;padding:9px;background:transparent;border:1px solid var(--blue);color:var(--blue);font-family:'Courier New',monospace;font-size:11px;letter-spacing:1.5px;cursor:pointer;border-radius:2px;transition:.2s;}
+.btn-full:hover{background:rgba(0,170,255,.1);}
+.btn-full.scanning{border-color:var(--yellow);color:var(--yellow);animation:blink-border .8s infinite;}
+.confidence-note{font-size:10px;color:#556;margin-top:4px;}
 </style>
 </head>
 <body>
@@ -90,6 +136,7 @@ body{background:var(--bg);color:var(--green);font-family:'Courier New',monospace
       <button class="proto-tab" onclick="filterProto('LAN')" id="tab-LAN"><span class="dot dot-lan"></span>LAN</button>
       <button class="proto-tab" onclick="filterProto('WIFI_AP')" id="tab-WIFI_AP"><span class="dot dot-wifi"></span>WiFi AP</button>
       <button class="proto-tab" onclick="filterProto('BLUETOOTH')" id="tab-BLUETOOTH"><span class="dot dot-bt"></span>Bluetooth</button>
+      <button class="proto-tab" onclick="filterProto('EVENTS')" id="tab-EVENTS"><span class="dot dot-ev"></span>Events<span class="tab-count" id="ev-count" style="display:none;">0</span></button>
     </div>
   </div>
   <div class="topbar-right">
@@ -111,7 +158,7 @@ body{background:var(--bg);color:var(--green);font-family:'Courier New',monospace
 
 <div class="main">
   <div class="devices-panel">
-    <div class="scan-controls">
+    <div class="scan-controls" id="scan-controls">
       <label class="engine-check"><input type="checkbox" value="ARP" checked>ARP (LAN)</label>
       <label class="engine-check"><input type="checkbox" value="WIFI" checked>WiFi APs</label>
       <label class="engine-check"><input type="checkbox" value="BLUETOOTH">Bluetooth</label>
@@ -121,6 +168,7 @@ body{background:var(--bg);color:var(--green);font-family:'Courier New',monospace
     <div class="devices-grid" id="device-grid">
       <div class="no-devices">◈ No assets recorded yet — run a scan to populate the inventory</div>
     </div>
+    <div class="events-list" id="events-grid" style="display:none;"></div>
   </div>
 
   <div class="log-panel">
@@ -132,9 +180,60 @@ body{background:var(--bg);color:var(--green);font-family:'Courier New',monospace
   </div>
 </div>
 
+<!-- ==================== DEVICE DETAIL MODAL ==================== -->
+<div class="modal-backdrop" id="modal-backdrop" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <div class="modal-title" id="m-name">—</div>
+        <div class="modal-sub" id="m-sub">—</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="msection-title">◆ IDENTITY</div>
+      <div class="mgrid">
+        <div class="mfield">MAC / Device Key<b id="m-mac">—</b></div>
+        <div class="mfield">IP Address<b id="m-ip">—</b></div>
+        <div class="mfield">Vendor<b id="m-vendor">—</b></div>
+        <div class="mfield">Protocol<b id="m-proto">—</b></div>
+        <div class="mfield">First Seen<b id="m-first">—</b></div>
+        <div class="mfield">Last Seen<b id="m-last">—</b></div>
+      </div>
+
+      <div class="msection-title">◆ OS / DEVICE GUESS</div>
+      <div class="mgrid">
+        <div class="mfield">OS Guess<b id="m-os">—</b></div>
+        <div class="mfield">Guess Method<b id="m-osmethod">—</b></div>
+        <div class="mfield">Device Type<b id="m-type">—</b></div>
+        <div class="mfield">Est. Uptime<b id="m-uptime">—</b></div>
+      </div>
+      <div class="meter-row">
+        <div class="meter-lbl"><span>Signal Strength</span><b id="m-sig-lbl">N/A</b></div>
+        <div class="meter-track"><div class="meter-fill" id="m-sig-bar" style="width:0%"></div></div>
+      </div>
+      <div class="meter-row">
+        <div class="meter-lbl"><span>Guess Confidence</span><b id="m-conf-lbl">N/A</b></div>
+        <div class="meter-track"><div class="meter-fill" id="m-conf-bar" style="width:0%"></div></div>
+        <div class="confidence-note" id="m-conf-note"></div>
+      </div>
+
+      <div class="msection-title">◆ SIGNAL HISTORY (RSSI)</div>
+      <div class="sparkline-wrap" id="m-sparkline"><div class="sparkline-empty">Loading…</div></div>
+
+      <div class="msection-title">◆ OPEN PORTS / SERVICES</div>
+      <div id="m-ports"><div class="ports-empty">No scan run yet for this device.</div></div>
+      <button class="btn-full" id="m-scan-btn" onclick="modalRunNmap()" style="margin-top:10px;">RUN NMAP -sV SCAN</button>
+
+    </div>
+  </div>
+</div>
+
 <script>
 const API = window.location.origin;
-let user = null, allDevices = [], currentProto = 'ALL', pollTimer = null;
+let user = null, allDevices = [], allEvents = [], currentProto = 'ALL', pollTimer = null;
+let modalDeviceId = null;
 
 function logout() { localStorage.removeItem('ndh_user'); window.location.href='login.html'; }
 
@@ -167,8 +266,20 @@ async function loadDevices() {
   try {
     const r = await fetch(`${API}/api/devices`);
     allDevices = await r.json();
-    renderDevices();
+    if (currentProto !== 'EVENTS') renderDevices();
     loadStats();
+  } catch(e) {}
+}
+
+async function loadEvents() {
+  try {
+    const r = await fetch(`${API}/api/devices/events?limit=100`);
+    allEvents = await r.json();
+    const unacked = allEvents.filter(e => !e.acknowledged).length;
+    const badge = document.getElementById('ev-count');
+    if (unacked > 0) { badge.style.display='inline-block'; badge.textContent = unacked; }
+    else { badge.style.display='none'; }
+    if (currentProto === 'EVENTS') renderEvents();
   } catch(e) {}
 }
 
@@ -176,10 +287,50 @@ function filterProto(proto) {
   currentProto = proto;
   document.querySelectorAll('.proto-tab').forEach(t => t.classList.remove('active'));
   document.getElementById(`tab-${proto}`).classList.add('active');
-  renderDevices();
+
+  const grid = document.getElementById('device-grid');
+  const evgrid = document.getElementById('events-grid');
+  const controls = document.getElementById('scan-controls');
+
+  if (proto === 'EVENTS') {
+    grid.style.display = 'none';
+    controls.style.display = 'none';
+    evgrid.style.display = 'flex';
+    renderEvents();
+  } else {
+    grid.style.display = 'grid';
+    controls.style.display = 'flex';
+    evgrid.style.display = 'none';
+    renderDevices();
+  }
 }
 
 function protoColor(p){ return {LAN:'#00c2ff', WIFI_AP:'#00ff88', BLUETOOTH:'#9944ff'}[p] || '#00ff41'; }
+
+/* Rough RSSI(dBm) -> percentage bar, and guess-confidence heuristic */
+function sigPercent(sig){
+  if (sig == null) return null;
+  const pct = Math.round(((sig + 100) / 70) * 100); // -100dBm..-30dBm -> 0..100
+  return Math.max(0, Math.min(100, pct));
+}
+function confidenceFor(method){
+  if (!method) return {pct: 0, note: 'No OS guess performed yet.'};
+  const m = method.toLowerCase();
+  if (m.includes('nmap') || m.includes('-o')) return {pct: 85, note: 'nmap -O active fingerprint — higher confidence.'};
+  if (m.includes('ttl')) return {pct: 45, note: 'TTL-based guess only — rough estimate, easily spoofed.'};
+  return {pct: 30, note: 'Heuristic guess — treat as indicative, not certain.'};
+}
+function fmtUptime(s){
+  if (s == null) return 'N/A';
+  s = Number(s);
+  if (s < 60) return `${s}s`;
+  const d = Math.floor(s/86400), h = Math.floor((s%86400)/3600), m = Math.floor((s%3600)/60);
+  let out = [];
+  if (d) out.push(`${d}d`);
+  if (h) out.push(`${h}h`);
+  if (m && !d) out.push(`${m}m`);
+  return out.join(' ') || '<1m';
+}
 
 function renderDevices() {
   const grid = document.getElementById('device-grid');
@@ -195,58 +346,205 @@ function renderDevices() {
     const color = protoColor(proto);
     const payload = d.payload || {};
     const sig = d.signal_strength;
-    const canProbe = proto === 'LAN' && d.ip_address;
+    const sigPct = sigPercent(sig);
 
-    return `<div class="device-card">
+    return `<div class="device-card" onclick="openModal(${d.id})">
       <div class="dev-header">
         <div>
           <div class="dev-name" style="color:${color}">${escHtml(d.hostname || d.device_key || 'Unknown')}</div>
-          <div class="dev-type">${escHtml(d.vendor||'Unknown vendor')} · <span style="color:${color}">${proto}</span></div>
+          <div class="dev-type">${escHtml(d.vendor||'Unknown vendor')} · <span style="color:${color}">${proto}</span>${d.device_type ? `<span class="badge badge-type">${escHtml(d.device_type)}</span>` : ''}</div>
         </div>
         <span class="badge">${proto}</span>
       </div>
       <div class="dev-info">
         <div class="dev-info-row">Key: <span>${escHtml(d.device_key||'N/A')}</span></div>
         <div class="dev-info-row">IP: <span>${escHtml(d.ip_address||'N/A')}</span></div>
+        ${d.os_guess ? `<div class="dev-info-row">OS: <span>${escHtml(d.os_guess)}</span></div>` : ''}
         ${payload.ssid ? `<div class="dev-info-row">SSID: <span>${escHtml(payload.ssid)}</span></div>` : ''}
         ${payload.channel ? `<div class="dev-info-row">Ch: <span>${escHtml(String(payload.channel))}</span></div>` : ''}
         ${payload.security ? `<div class="dev-info-row">Security: <span>${escHtml(payload.security)}</span></div>` : ''}
         <div class="dev-info-row">First seen: <span>${escHtml(fmtTime(d.first_seen))}</span></div>
         <div class="dev-info-row">Last seen: <span>${escHtml(fmtTime(d.last_seen))}</span></div>
       </div>
+      ${sigPct!=null ? `<div class="meter-row">
+        <div class="meter-lbl"><span>Signal</span><b>${sig} dBm</b></div>
+        <div class="meter-track"><div class="meter-fill" style="width:${sigPct}%"></div></div>
+      </div>` : ''}
       <div class="dev-footer">
-        <div class="dev-signal">RSSI: <span>${sig!=null ? sig+' dBm' : 'N/A'}</span></div>
-        ${canProbe ? `<button class="btn-mini" onclick="probeServices(${d.id}, this)">nmap -sV</button>` : ''}
+        <div class="dev-signal">Click card for full detail →</div>
       </div>
-      <div class="svc-list" id="svc-${d.id}"></div>
     </div>`;
   }).join('');
 }
 
-async function probeServices(deviceId, btn) {
-  btn.textContent = '...';
+function renderEvents() {
+  const grid = document.getElementById('events-grid');
+  if (!allEvents.length) {
+    grid.innerHTML = '<div class="no-devices">◈ No events logged yet — new devices and IP changes will appear here</div>';
+    return;
+  }
+  grid.innerHTML = allEvents.map(e => `
+    <div class="event-row ${e.event_type} ${e.acknowledged ? 'acked' : ''}">
+      <span class="event-type">${escHtml(e.event_type)}</span>
+      <span class="event-detail">${escHtml(e.details)}</span>
+      <span class="event-time">${escHtml(fmtTime(e.occurred_at))}</span>
+      ${e.acknowledged
+        ? `<button class="btn-ack" onclick="unackEvent(${e.id})">UNACK</button>`
+        : `<button class="btn-ack" onclick="ackEvent(${e.id})">ACK</button>`}
+    </div>
+  `).join('');
+}
+
+async function ackEvent(id) {
   try {
-    const r = await fetch(`${API}/api/services/device/${deviceId}/scan`, {
+    await fetch(`${API}/api/devices/events/${id}/acknowledge`, {method:'POST'});
+    addLog('INFO', `Event #${id} acknowledged`);
+    loadEvents();
+  } catch(e) { addLog('ERROR', 'Failed to acknowledge event'); }
+}
+
+async function unackEvent(id) {
+  try {
+    await fetch(`${API}/api/devices/events/${id}/unacknowledge`, {method:'POST'});
+    addLog('INFO', `Event #${id} marked unread again`);
+    loadEvents();
+  } catch(e) { addLog('ERROR', 'Failed to unacknowledge event'); }
+}
+
+/* ==================== MODAL ==================== */
+
+async function openModal(deviceId) {
+  modalDeviceId = deviceId;
+  const d = allDevices.find(x => x.id === deviceId);
+  if (!d) return;
+
+  const color = protoColor(d.protocol);
+  document.getElementById('m-name').textContent = d.hostname || d.device_key || 'Unknown device';
+  document.getElementById('m-name').style.color = color;
+  document.getElementById('m-sub').textContent = `${d.protocol} · ${d.vendor || 'Unknown vendor'}`;
+  document.getElementById('m-mac').textContent = d.device_key || 'N/A';
+  document.getElementById('m-ip').textContent = d.ip_address || 'N/A';
+  document.getElementById('m-vendor').textContent = d.vendor || 'Unknown';
+  document.getElementById('m-proto').textContent = d.protocol || 'N/A';
+  document.getElementById('m-first').textContent = fmtTime(d.first_seen);
+  document.getElementById('m-last').textContent = fmtTime(d.last_seen);
+  document.getElementById('m-os').textContent = d.os_guess || 'Not determined';
+  document.getElementById('m-osmethod').textContent = d.os_guess_method || 'N/A';
+  document.getElementById('m-type').textContent = d.device_type || 'Unclassified';
+  document.getElementById('m-uptime').textContent = fmtUptime(d.uptime_seconds);
+
+  const sigPct = sigPercent(d.signal_strength);
+  document.getElementById('m-sig-lbl').textContent = d.signal_strength != null ? `${d.signal_strength} dBm` : 'N/A';
+  document.getElementById('m-sig-bar').style.width = (sigPct ?? 0) + '%';
+
+  const conf = confidenceFor(d.os_guess_method);
+  document.getElementById('m-conf-lbl').textContent = conf.pct ? `${conf.pct}%` : 'N/A';
+  document.getElementById('m-conf-bar').style.width = conf.pct + '%';
+  document.getElementById('m-conf-note').textContent = conf.note;
+
+  document.getElementById('m-sparkline').innerHTML = '<div class="sparkline-empty">Loading…</div>';
+  document.getElementById('m-ports').innerHTML = '<div class="ports-empty">Loading…</div>';
+  const scanBtn = document.getElementById('m-scan-btn');
+  scanBtn.disabled = !d.ip_address;
+  scanBtn.textContent = d.ip_address ? 'RUN NMAP -sV SCAN' : 'NO IP ADDRESS — CANNOT PROBE';
+  scanBtn.classList.remove('scanning');
+
+  document.getElementById('modal-backdrop').classList.add('open');
+
+  loadSparkline(deviceId);
+  loadExistingPorts(deviceId);
+}
+
+function closeModal() {
+  document.getElementById('modal-backdrop').classList.remove('open');
+  modalDeviceId = null;
+}
+
+async function loadSparkline(deviceId) {
+  const box = document.getElementById('m-sparkline');
+  try {
+    const r = await fetch(`${API}/api/devices/${deviceId}/signal-history?limit=100`);
+    const rows = await r.json();
+    if (!rows.length) { box.innerHTML = '<div class="sparkline-empty">No signal history recorded yet.</div>'; return; }
+    box.innerHTML = buildSparklineSvg(rows);
+  } catch(e) {
+    box.innerHTML = '<div class="sparkline-empty">Could not load signal history.</div>';
+  }
+}
+
+function buildSparklineSvg(rows) {
+  const w = 500, h = 70, pad = 6;
+  const vals = rows.map(r => r.signal_strength);
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const range = (max - min) || 1;
+  const step = (w - pad*2) / Math.max(1, rows.length - 1);
+  const pts = vals.map((v,i) => {
+    const x = pad + i*step;
+    const y = h - pad - ((v - min) / range) * (h - pad*2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  const last = vals[vals.length-1];
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:70px;display:block;">
+    <polyline points="${pts}" fill="none" stroke="#00ff41" stroke-width="1.5"/>
+    <text x="${pad}" y="12" fill="#556" font-size="9" font-family="monospace">max ${max}dBm</text>
+    <text x="${pad}" y="${h-2}" fill="#556" font-size="9" font-family="monospace">min ${min}dBm</text>
+    <text x="${w-pad}" y="12" fill="#00cc33" font-size="9" font-family="monospace" text-anchor="end">latest ${last}dBm</text>
+  </svg>`;
+}
+
+async function loadExistingPorts(deviceId) {
+  try {
+    const r = await fetch(`${API}/api/services/device/${deviceId}`);
+    const rows = await r.json();
+    renderPorts(rows);
+  } catch(e) {
+    document.getElementById('m-ports').innerHTML = '<div class="ports-empty">No scan run yet for this device.</div>';
+  }
+}
+
+function renderPorts(rows) {
+  const box = document.getElementById('m-ports');
+  if (!rows || !rows.length) { box.innerHTML = '<div class="ports-empty">No open ports found (or not scanned yet).</div>'; return; }
+  box.innerHTML = `<table class="ports-table"><thead><tr>
+    <th>Port</th><th>Proto</th><th>State</th><th>Service</th><th>Product / Version</th>
+  </tr></thead><tbody>
+    ${rows.map(s => `<tr>
+      <td>${escHtml(s.port)}</td>
+      <td>${escHtml(s.proto||'')}</td>
+      <td>${escHtml(s.state||'')}</td>
+      <td>${escHtml(s.service_name||'?')}</td>
+      <td>${escHtml((s.product||'') + ' ' + (s.version||''))}</td>
+    </tr>`).join('')}
+  </tbody></table>`;
+}
+
+async function modalRunNmap() {
+  if (!modalDeviceId) return;
+  const btn = document.getElementById('m-scan-btn');
+  btn.classList.add('scanning');
+  btn.textContent = '⟳ SCANNING PORTS...';
+  try {
+    const r = await fetch(`${API}/api/services/device/${modalDeviceId}/scan`, {
       method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({})
     });
     const rows = await r.json();
-    const box = document.getElementById(`svc-${deviceId}`);
     if (r.ok) {
-      box.innerHTML = rows.length
-        ? rows.map(s => `${s.port}/${s.proto} ${s.state} — ${s.service_name||'?'} ${s.product||''} ${s.version||''}`).join('<br>')
-        : 'No open ports found';
-      box.classList.add('open');
-      addLog('INFO', `nmap -sV on device #${deviceId}: ${rows.length} service row(s)`);
+      renderPorts(rows);
+      addLog('INFO', `nmap -sV on device #${modalDeviceId}: ${rows.length} service row(s)`);
     } else {
       addLog('ERROR', `nmap failed: ${rows.error}`);
+      document.getElementById('m-ports').innerHTML = `<div class="ports-empty">Scan failed: ${escHtml(rows.error||'unknown error')}</div>`;
     }
   } catch(e) {
     addLog('ERROR', 'nmap request failed');
   }
-  btn.textContent = 'nmap -sV';
+  btn.classList.remove('scanning');
+  btn.textContent = 'RUN NMAP -sV SCAN';
 }
 
 function fmtTime(t){ if(!t) return 'N/A'; return t.replace('T',' ').substring(0,19); }
+
+/* ==================== SCAN ==================== */
 
 async function startScan() {
   const btn = document.getElementById('scan-btn');
@@ -285,7 +583,7 @@ async function pollSession(sid) {
     try {
       const lr = await fetch(`${API}/api/scans/${sid}/logs?limit=20`);
       const logs = await lr.json();
-      logs.reverse().forEach(l => {
+      logs.slice().reverse().forEach(l => {
         if (!document.querySelector(`[data-logid="${l.id}"]`)) addLog(l.level||'INFO', l.message, l.id);
       });
       const sr = await fetch(`${API}/api/scans/${sid}`);
@@ -295,6 +593,7 @@ async function pollSession(sid) {
         clearInterval(pollTimer);
         addLog(status==='COMPLETE'?'INFO':'ERROR', `[${status}] Session #${sid} — ${data.session?.devices_found||0} device(s)`);
         await loadDevices();
+        await loadEvents();
         resetScanBtn();
       } else {
         await loadDevices();
@@ -309,15 +608,19 @@ function resetScanBtn() {
   btn.textContent = '⚡ START SCAN';
 }
 
+/* ==================== LOG (top-to-bottom, auto-scrolls to newest) ==================== */
+
 function addLog(level, msg, id=null) {
   const body = document.getElementById('log-body');
+  const wasAtBottom = (body.scrollHeight - body.scrollTop - body.clientHeight) < 40;
   const ts = new Date().toLocaleTimeString('en-GB',{hour12:false});
   const div = document.createElement('div');
   div.className = `log-entry ${level}`;
   if(id) div.setAttribute('data-logid', id);
   div.innerHTML = `<span class="log-ts">[${ts}]</span>${escHtml(msg)}`;
-  body.prepend(div);
-  while(body.children.length > 300) body.removeChild(body.lastChild);
+  body.appendChild(div);
+  while(body.children.length > 300) body.removeChild(body.firstChild);
+  if (wasAtBottom) body.scrollTop = body.scrollHeight;
 }
 
 function clearLog() { document.getElementById('log-body').innerHTML=''; }
@@ -325,7 +628,9 @@ function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
 
 initUser();
 loadDevices();
+loadEvents();
 setInterval(loadDevices, 8000);
+setInterval(loadEvents, 8000);
 addLog('INFO','Dashboard initialized — NDH v9.11 (asset inventory mode)');
 addLog('INFO','Engines available: ARP (LAN), WiFi AP scan, Bluetooth discovery');
 </script>

@@ -38,3 +38,36 @@ def delete(did):
         return jsonify({'message': 'Device deleted'}), 200
     except Exception as e:
         return jsonify({'error': str(e)}), 400
+
+
+@device_bp.route('/<int:did>/signal-history', methods=['GET'])
+def signal_history(did):
+    """RSSI readings over time for charting on the dashboard."""
+    limit = int(request.args.get('limit', 200))
+    return jsonify(DeviceModel.get_signal_history(did, limit=limit)), 200
+
+
+@device_bp.route('/events', methods=['GET'])
+def events():
+    """Change/alert log: new devices, IP changes, etc."""
+    limit = int(request.args.get('limit', 100))
+    unacked = request.args.get('unacknowledged_only', 'false').lower() == 'true'
+    return jsonify(DeviceModel.get_events(limit=limit, unacknowledged_only=unacked)), 200
+
+
+@device_bp.route('/events/<int:eid>/acknowledge', methods=['POST'])
+def acknowledge_event(eid):
+    try:
+        DeviceModel.acknowledge_event(eid)
+        return jsonify({'message': 'Event acknowledged'}), 200
+    except Exception as e:
+        return jsonify({'error': str(e)}), 400
+
+
+@device_bp.route('/events/<int:eid>/unacknowledge', methods=['POST'])
+def unacknowledge_event(eid):
+    try:
+        DeviceModel.unacknowledge_event(eid)
+        return jsonify({'message': 'Event unacknowledged'}), 200
+    except Exception as e:
+        return jsonify({'error': str(e)}), 400

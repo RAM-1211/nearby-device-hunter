@@ -2,7 +2,6 @@
 Nearby Device Hunter v9.11 - Scanner Service
 ------------------------------------------------------------------
 Real, passive/low-impact asset discovery only:
-
   * arp-scan --localnet    -> Layer-2 LAN enumeration
   * nmap -sV               -> service/version banners on discovered hosts
   * nmcli device wifi list -> nearby WiFi access points (no monitor mode)
@@ -20,6 +19,7 @@ privilege, missing interface, timeout.
 """
 import re
 import shutil
+import socket
 import subprocess
 from datetime import datetime, timezone
 
@@ -31,6 +31,15 @@ class ScanError(Exception):
         self.engine = engine
         self.reason = reason
         super().__init__(f"[{engine}] {reason}")
+
+
+# Static MAC -> hostname overrides, pulled from router DHCP/WiFi client list
+# Add more entries here anytime a new device's real name is confirmed
+KNOWN_DEVICES = {
+    "10:3f:44:84:d4:10": "Redmi9Prim",
+    "2c:1b:3a:e6:26:ab": "Acer-DESKTOP-AL18NSF",
+    "82:22:41:3e:27:29": "POCO-M6-Plus-5G",
+}
 
 
 def _run(cmd, timeout=30):
@@ -47,7 +56,6 @@ def _run(cmd, timeout=30):
         raise ScanError(binary, "binary not found")
     except PermissionError:
         raise ScanError(binary, "permission denied executing binary")
-
     stderr = (result.stderr or "").lower()
     if result.returncode != 0:
         if "operation not permitted" in stderr or "must be root" in stderr or "permission denied" in stderr:
@@ -63,18 +71,202 @@ def _now():
     return datetime.now(timezone.utc).isoformat()
 
 
-# ── Layer-2 LAN enumeration ─────────────────────────────────────────────────
+# ── TTL-based OS guess (cheap, no root required) ────────────────────────────
+# Common default initial TTLs. A single hop's decrement usually still lands
+# closest to the nearest of these, so this is a coarse guess, not a fact.
+_TTL_GUESS_TABLE = [
+    (64, "Linux / Android / macOS"),
+    (128, "Windows"),
+    (255, "Network device (router/switch) / some BSD"),
+]
 
-def scan_lan_arp(interface=None, timeout=30):
+
+def guess_os_from_ttl(ip, timeout=2):
+    """
+    Ping the host once and infer OS family from the IP TTL in the reply.
+    This is a well-known, coarse heuristic - not a fingerprint - since
+    many different OSes share default TTLs and any hop count reduces it
+    further. Returns (guess_str, ttl_int) or (None, None) if unreachable.
+    """
+    if shutil.which("ping") is None:
+        return None, None
+    try:
+        out = subprocess.run(
+            ["ping", "-c", "1", "-W", str(timeout), ip],
+            capture_output=True, text=True, timeout=timeout + 2
+        ).stdout
+    except Exception:
+        return None, None
+    m = re.search(r"ttl=(\d+)", out, re.IGNORECASE)
+    if not m:
+        return None, None
+    ttl = int(m.group(1))
+    best_guess = None
+    for base_ttl, label in _TTL_GUESS_TABLE:
+        if ttl <= base_ttl:
+            best_guess = label
+            break
+    return best_guess or "Unknown", ttl
+
+
+# ── nmap -O OS fingerprinting (requires root, more accurate than TTL) ──────
+def scan_os_nmap(target_ip, timeout=60):
+    """
+    Run `nmap -O` against a single host for a more confident OS guess than
+    the TTL heuristic. Requires raw-socket privileges (root/sudo). Returns
+    (guess_str, accuracy_percent) or (None, None) if it can't determine one.
+    """
+    cmd = ["nmap", "-O", "-Pn", "--osscan-guess", "-oX", "-", target_ip]
+    try:
+        out = _run(cmd, timeout=timeout)
+    except ScanError:
+        return None, None
+    try:
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(out)
+        host = root.find("host")
+        if host is None:
+            return None, None
+        os_el = host.find("os")
+        if os_el is None:
+            return None, None
+        match = os_el.find("osmatch")
+        if match is None:
+            return None, None
+        return match.get("name"), match.get("accuracy")
+    except Exception:
+        return None, None
+
+
+# ── Rough uptime estimate from TCP timestamp option ─────────────────────────
+def estimate_uptime_seconds(target_ip, port=80, timeout=5):
+    """
+    Ask nmap for the TCP timestamp option on an open port and estimate
+    system uptime from it. Approximate only - timestamp clock rates vary
+    by OS - so treat the result as order-of-magnitude, not precise.
+    Returns seconds (int) or None.
+    """
+    cmd = ["nmap", "-Pn", "-p", str(port), "--script", "tcp-timestamps", "-oX", "-", target_ip]
+    try:
+        out = _run(cmd, timeout=timeout + 20)
+    except ScanError:
+        return None
+    m = re.search(r"[Uu]ptime guess:\s*([\d.]+)\s*days", out)
+    if m:
+        try:
+            return int(float(m.group(1)) * 86400)
+        except ValueError:
+            return None
+    return None
+
+
+# ── Device-type classification heuristic ────────────────────────────────────
+_PRINTER_PORTS = {9100, 631, 515}
+_ROUTER_HINT_PORTS = {80, 443, 53}
+
+
+def classify_device_type(vendor=None, hostname=None, open_ports=None, is_gateway=False):
+    """
+    Heuristic-only classification based on vendor string, hostname, and
+    open ports observed via nmap. This is a display guess, not a security
+    determination.
+    """
+    vendor = (vendor or "").lower()
+    hostname = (hostname or "").lower()
+    ports = set(open_ports or [])
+
+    if is_gateway or (ports & _ROUTER_HINT_PORTS and ("router" in vendor or "gateway" in hostname)):
+        return "Router/Gateway"
+    if ports & _PRINTER_PORTS or "printer" in vendor or "printer" in hostname:
+        return "Printer"
+    if any(k in hostname for k in ("iphone", "android", "redmi", "poco", "oppo", "samsung", "pixel", "oneplus")):
+        return "Phone"
+    if any(k in hostname for k in ("desktop", "laptop", "pc-", "-pc")):
+        return "Computer"
+    if any(k in hostname for k in ("chromecast", "firetv", "roku", "appletv", "smarttv")):
+        return "Streaming/TV device"
+    if any(k in vendor for k in ("espressif", "sonoff", "tuya", "shelly")):
+        return "IoT/Smart-home device"
+    return None  # Unknown - don't guess wildly
+
+
+# ── Hostname resolution (best-effort, tries multiple methods) ──────────────
+def resolve_hostname(ip, mac=None, timeout=1.5):
+    """
+    Best-effort device-name resolution for a LAN IP. Tries, in order:
+      0. Static MAC override table (fastest, most reliable - from router DHCP)
+      1. Reverse DNS (works if your router runs a local DNS/DHCP server
+         that registers client hostnames - many home routers do this)
+      2. NetBIOS name query via nmblookup (Windows/Samba devices)
+      3. mDNS via avahi-resolve (many Android phones, IoT devices, printers,
+         Chromecasts, etc. answer to their mDNS/Bonjour name)
+    Returns None if nothing resolves - this is normal for devices that
+    don't advertise a name over any of these channels.
+    """
+    # 0. Static override table - skip slow lookups if we already know this MAC
+    if mac and mac.lower() in KNOWN_DEVICES:
+        return KNOWN_DEVICES[mac.lower()]
+
+    # 1. Reverse DNS
+    try:
+        old_timeout = socket.getdefaulttimeout()
+        socket.setdefaulttimeout(timeout)
+        name, _, _ = socket.gethostbyaddr(ip)
+        socket.setdefaulttimeout(old_timeout)
+        if name:
+            return name.split('.')[0]
+    except Exception:
+        pass
+
+    # 2. NetBIOS (nmblookup - part of samba-common-bin)
+    if shutil.which("nmblookup"):
+        try:
+            out = subprocess.run(
+                ["nmblookup", "-A", ip], capture_output=True, text=True, timeout=timeout + 1
+            ).stdout
+            m = re.search(r"^\s*(\S+)\s+<00>", out, re.MULTILINE)
+            if m:
+                return m.group(1)
+        except Exception:
+            pass
+
+    # 3. mDNS / Bonjour (avahi-resolve - part of avahi-utils)
+    if shutil.which("avahi-resolve"):
+        try:
+            out = subprocess.run(
+                ["avahi-resolve", "-a", ip], capture_output=True, text=True, timeout=timeout + 1
+            ).stdout
+            parts = out.strip().split()
+            if len(parts) >= 2:
+                return parts[1].split('.')[0]
+        except Exception:
+            pass
+
+    return None
+
+
+# ── Layer-2 LAN enumeration ─────────────────────────────────────────────────
+def scan_lan_arp(interface=None, timeout=30, resolve_names=True, name_timeout=1.5,
+                  guess_os=True, os_timeout=2):
     """
     Run `arp-scan --localnet` and return unified device dicts.
     Requires arp-scan installed and CAP_NET_RAW (root/sudo, or setcap).
+
+    If resolve_names=True (default), attempts to fill in a real device
+    name for each host via resolve_hostname(). This adds up to
+    ~name_timeout seconds per device (unless it's a known MAC, which
+    resolves instantly), so a network of many hosts will take
+    proportionally longer - disable if you need a fast scan.
+
+    If guess_os=True (default), also pings each host once for a cheap
+    TTL-based OS family guess and runs the vendor/hostname device-type
+    heuristic. Both are best-effort and clearly labeled as guesses.
+    Set guess_os=False to skip this and scan faster.
     """
     cmd = ["arp-scan", "--localnet", "--quiet", "--ignoredups"]
     if interface:
         cmd += ["--interface", interface]
     out = _run(cmd, timeout=timeout)
-
     devices = []
     line_re = re.compile(r"^(\d{1,3}(?:\.\d{1,3}){3})\s+([0-9a-fA-F:]{17})\s*(.*)$")
     for line in out.splitlines():
@@ -82,20 +274,35 @@ def scan_lan_arp(interface=None, timeout=30):
         if not m:
             continue
         ip, mac, vendor = m.group(1), m.group(2).lower(), m.group(3).strip()
+        hostname = resolve_hostname(ip, mac=mac, timeout=name_timeout) if resolve_names else None
+
+        os_guess, os_ttl = (None, None)
+        if guess_os:
+            os_guess, os_ttl = guess_os_from_ttl(ip, timeout=os_timeout)
+
+        device_type = classify_device_type(vendor=vendor, hostname=hostname, open_ports=None)
+
+        payload = {"discovery": "arp-scan"}
+        if os_ttl is not None:
+            payload["observed_ttl"] = os_ttl
+
         devices.append({
             "device_key": mac,
             "protocol": "LAN",
             "ip_address": ip,
-            "hostname": None,
+            "hostname": hostname,
             "vendor": vendor or None,
             "signal_strength": None,
-            "payload": {"discovery": "arp-scan"},
+            "os_guess": os_guess,
+            "os_guess_method": "ttl" if os_guess else None,
+            "device_type": device_type,
+            "uptime_seconds": None,
+            "payload": payload,
         })
     return devices
 
 
 # ── Active service/version fingerprinting ───────────────────────────────────
-
 def scan_services_nmap(target_ip, timeout=90, extra_flags=None):
     """
     Run `nmap -sV` against a single host and return service rows.
@@ -138,7 +345,6 @@ def _parse_nmap_xml(xml_text):
 
 
 # ── WiFi access-point discovery (no monitor mode) ───────────────────────────
-
 def scan_wifi_nmcli(interface=None, timeout=25):
     """
     Run `nmcli -t -f SSID,BSSID,CHAN,FREQ,SIGNAL,SECURITY device wifi list`.
@@ -149,7 +355,6 @@ def scan_wifi_nmcli(interface=None, timeout=25):
     if interface:
         cmd += ["ifname", interface]
     out = _run(cmd, timeout=timeout)
-
     devices = []
     for line in out.splitlines():
         line = line.strip()
@@ -185,7 +390,6 @@ def scan_wifi_nmcli(interface=None, timeout=25):
 
 
 # ── Bluetooth discovery via bluetoothctl (host HCI adapter) ────────────────
-
 def scan_bluetooth(adapter="hci0", duration=10):
     """
     Drive `bluetoothctl` non-interactively to discover nearby classic/BLE
@@ -194,7 +398,6 @@ def scan_bluetooth(adapter="hci0", duration=10):
     """
     if shutil.which("bluetoothctl") is None:
         raise ScanError("bluetoothctl", "'bluetoothctl' is not installed")
-
     script = f"select {adapter}\nscan on\n"
     out = ""
     try:
@@ -205,14 +408,12 @@ def scan_bluetooth(adapter="hci0", duration=10):
     except subprocess.TimeoutExpired as e:
         raw = e.stdout
         out = raw.decode() if isinstance(raw, bytes) else (raw or "")
-
     try:
         devices_out = subprocess.run(
             ["bluetoothctl", "devices"], capture_output=True, text=True, timeout=10
         ).stdout
     except subprocess.TimeoutExpired:
         devices_out = ""
-
     devices = []
     seen = set()
     dev_re = re.compile(r"Device\s+([0-9A-Fa-f:]{17})\s+(.*)")
@@ -237,7 +438,6 @@ def scan_bluetooth(adapter="hci0", duration=10):
 
 
 # ── Orchestration ────────────────────────────────────────────────────────
-
 ENGINES = {
     "ARP": scan_lan_arp,
     "WIFI": scan_wifi_nmcli,
